@@ -1,14 +1,25 @@
 "use strict";
-const indices = { carbon: 0, "hydro-ep": 0, "credit-risk": 0 };
+const indices = {
+  carbon: 0,
+  "hydro-ep": 0,
+  "credit-risk": 0,
+  "historical-backtest": 0,
+};
 const groups = {
   carbon: C.carbon,
   "hydro-ep": C.hydro,
   "credit-risk": C.credit,
+  "historical-backtest": {
+    "1 · CARB wildfires, 2020–21": "carb_2020_2021",
+    "3 · Water & saltwater, 2022": "water_oot_2022",
+    "2 · Rubber & tropical drought": "eudr_vm0047",
+  },
 };
 const views = {
   carbon: carbonView,
   "hydro-ep": hydroView,
   "credit-risk": creditView,
+  "historical-backtest": historicalView,
 };
 const states = {};
 let active = "carbon",
@@ -17,6 +28,8 @@ function initial() {
   const name = Object.keys(groups[active])[indices[active]];
   if (active === "credit-risk") return { ...C.borrower, scenario: name };
   const preset = groups[active][name];
+  if (active === "historical-backtest")
+    return { ...EcoEngine.historicalDefaults, case: preset };
   return active === "carbon"
     ? {
         ...preset,
@@ -76,7 +89,7 @@ function slider(k, title, min, max, step = 1, unit = "", scale = 1) {
     '"></label>'
   );
 }
-function select(k, title, items, chosen) {
+function select(k, title, items, chosen, labels = {}) {
   return (
     '<label class="field">' +
     title +
@@ -86,7 +99,13 @@ function select(k, title, items, chosen) {
     items
       .map(
         (x) =>
-          "<option " + (x === chosen ? "selected" : "") + ">" + x + "</option>",
+          '<option value="' +
+          x +
+          '" ' +
+          (x === chosen ? "selected" : "") +
+          ">" +
+          (labels[x] ?? x) +
+          "</option>",
       )
       .join("") +
     "</select></label>"
@@ -108,7 +127,11 @@ function render() {
   const keys = Object.keys(groups[active]);
   let html = select(
     "preset",
-    active === "credit-risk" ? "NGFS scenario" : "Benchmark preset",
+    active === "historical-backtest"
+      ? "Historical event"
+      : active === "credit-risk"
+        ? "NGFS scenario"
+        : "Benchmark preset",
     keys,
     keys[indices[active]],
   );
@@ -147,6 +170,53 @@ function render() {
       number("limit", "Limit · USD", 0, 1e12) +
       slider("coinsurance", "Coinsurance", 0, 100, 1, "%", 0.01) +
       slider("load", "Risk load", 0, 1, 0.01);
+  } else if (active === "historical-backtest") {
+    if (p.case === "carb_2020_2021")
+      html +=
+        slider(
+          "fire_frequency_multiplier",
+          "Post-2019 fire frequency",
+          1,
+          4,
+          0.1,
+          "×",
+        ) +
+        slider(
+          "spatial_buffer_surcharge_pct",
+          "Spatial surcharge",
+          0,
+          100,
+          0.1,
+          "%",
+        ) +
+        '<p class="muted">The surcharge adds a share of gross issuance to the fire allocation. Frequency scales the stress requirement and rare-event probabilities.</p>';
+    else if (p.case === "water_oot_2022")
+      html +=
+        slider("meter_tolerance_pct", "Meter tolerance · ±", 1, 5, 0.1, "%") +
+        slider("consecutive_trigger_days", "Consecutive low days", 3, 14) +
+        toggle("dual_chloride_trigger", "Dual chloride rider") +
+        '<p class="muted">The rider assumes both a chloride breach and a logged pumping restriction on each audit date. Neither log is available.</p>';
+    else
+      html +=
+        select(
+          "calibration_mode",
+          "Calibration",
+          ["uncalibrated_gedi", "m4_4plot"],
+          p.calibration_mode,
+          {
+            uncalibrated_gedi: "Uncalibrated GEDI",
+            m4_4plot: "M4 + four plots",
+          },
+        ) +
+        slider(
+          "plantation_contamination_pct",
+          "Rubber in donor pool",
+          0,
+          50,
+          1,
+          "%",
+        ) +
+        '<p class="muted">Calibration selects the stock screen and the REDD+ design. Donor mixing changes only the La Selva placebo.</p>';
   } else {
     html +=
       number("assets", "Asset value · USD", 1, 1e15) +
@@ -218,9 +288,9 @@ function update() {
   try {
     const results = EcoEngine[active](p);
     sheet = {
-      version: "1.0.0",
+      version: "1.1.0",
       model: active,
-      notice: C.notice,
+      notice: active === "historical-backtest" ? C.historical_notice : C.notice,
       preset: Object.keys(groups[active])[indices[active]],
       inputs: { ...p },
       results,

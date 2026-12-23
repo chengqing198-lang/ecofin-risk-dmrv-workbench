@@ -62,6 +62,17 @@ class Credit(Request):
     )
 
 
+class HistoricalBacktest(Request):
+    case: Literal["carb_2020_2021", "water_oot_2022", "eudr_vm0047"] = "carb_2020_2021"
+    fire_frequency_multiplier: float = Field(1, ge=1, le=4)
+    spatial_buffer_surcharge_pct: float = Field(0, ge=0, le=100)
+    meter_tolerance_pct: float = Field(2, ge=1, le=5)
+    consecutive_trigger_days: int = Field(7, ge=3, le=14)
+    dual_chloride_trigger: bool = False
+    plantation_contamination_pct: float = Field(25, ge=0, le=50)
+    calibration_mode: Literal["uncalibrated_gedi", "m4_4plot"] = "m4_4plot"
+
+
 def run(name, body):
     try:
         return report(name, **body.model_dump())
@@ -82,3 +93,8 @@ def underwrite_hydro(body: Hydro):
 @app.post("/underwrite/credit-risk")
 def underwrite_credit(body: Credit):
     return run("credit-risk", body)
+
+
+@app.post("/underwrite/historical-backtest")
+def underwrite_historical_backtest(body: HistoricalBacktest):
+    return run("historical-backtest", body)

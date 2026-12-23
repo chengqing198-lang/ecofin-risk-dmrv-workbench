@@ -8,8 +8,14 @@ from . import CONFIG, __version__
 from .carbon_dmrv import carbon
 from .credit_climate_risk import credit
 from .oasis_ep import hydro
+from .historical_backtests import historical_backtest
 
-MODELS = {"carbon": carbon, "hydro-ep": hydro, "credit-risk": credit}
+MODELS = {
+    "carbon": carbon,
+    "hydro-ep": hydro,
+    "credit-risk": credit,
+    "historical-backtest": historical_backtest,
+}
 
 
 def report(model, **kwargs):
@@ -23,7 +29,9 @@ def report(model, **kwargs):
     return dict(
         version=__version__,
         model=model,
-        notice=CONFIG["notice"],
+        notice=CONFIG[
+            "historical_notice" if model == "historical-backtest" else "notice"
+        ],
         inputs=args.arguments,
         results=results,
     )
@@ -31,7 +39,7 @@ def report(model, **kwargs):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="EcoFin one-year underwriting tear sheet"
+        description="EcoFin underwriting and historical replay tear sheet"
     )
     parser.add_argument("model", choices=MODELS)
     group = parser.add_mutually_exclusive_group()

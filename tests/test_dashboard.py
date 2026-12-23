@@ -12,8 +12,12 @@ def test_streamlit_dashboard():
     entry = Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py"
     dashboard = AppTest.from_file(str(entry), default_timeout=60).run()
     assert not dashboard.exception
-    assert len(dashboard.tabs) == 3
+    assert len(dashboard.tabs) == 4
     before = dashboard.metric[0].value
     dashboard.selectbox[0].select_index(1).run()
     assert not dashboard.exception
     assert dashboard.metric[0].value != before
+    for index in (1, 2, 0):
+        dashboard.selectbox(key="replay_case").select_index(index).run()
+        assert not dashboard.exception
+        assert dashboard.warning

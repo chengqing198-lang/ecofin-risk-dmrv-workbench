@@ -1,9 +1,9 @@
-"""EcoFin underwriting models. All monetary values are USD."""
+"""EcoFin underwriting models. Historical series retain their labeled units."""
 
 import json
 from importlib.resources import files
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 
 def read_data(name):
@@ -14,6 +14,7 @@ def read_data(name):
 
 BENCHMARKS = read_data("audited_benchmarks")
 CONFIG = read_data("scenarios")
+HISTORICAL_BACKTESTS = read_data("historical_backtests")
 
 
 def bounded(name, x, low, high, integer=False):

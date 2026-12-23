@@ -375,7 +375,7 @@ footer,
   text-transform: uppercase;
 }
 .kpis strong {
-  font: 600 clamp(19px, 1.9vw, 30px)/1.3 var(--mono);
+  font: 600 clamp(19px, 1.9vw, 30px) / 1.3 var(--mono);
   display: block;
   margin: 7px 0 2px;
   letter-spacing: -1px;
@@ -698,5 +698,40 @@ circle[data-plots] {
   }
   .field input[type="range"] {
     height: 16px;
+  }
+}
+
+.replay-boundary {
+  border-left: 4px solid #b85a19;
+  background: #fff9f1;
+}
+.replay-boundary p {
+  margin: 8px 0 0;
+  line-height: 1.55;
+}
+.ledger .table {
+  max-height: 380px;
+}
+.ledger th {
+  position: sticky;
+  top: 0;
+  background: #eef4f8;
+}
+.ledger td {
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .tabs span {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tabs button {
+    justify-content: center;
+    font-size: 13px;
   }
 }

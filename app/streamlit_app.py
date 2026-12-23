@@ -10,9 +10,14 @@ from ecofin_workbench.cli import report
 
 st.set_page_config(page_title="EcoFin Risk & dMRV", layout="wide")
 st.title("EcoFin Risk & dMRV Underwriting Workbench")
-st.caption(CONFIG["notice"])
-forest, water, finance = st.tabs(
-    ["Carbon dMRV & VCM", "Hydro-drought EP & treaty", "NGFS credit stress"]
+st.caption(CONFIG["notice"] + " Historical replays use separate study windows.")
+forest, water, finance, historical = st.tabs(
+    [
+        "Carbon dMRV & VCM",
+        "Hydro-drought EP & treaty",
+        "NGFS credit stress",
+        "Historical replays",
+    ]
 )
 
 
@@ -204,3 +209,148 @@ with finance:
             df[["dd", "pd_bps", "lgd", "ecl", "climate_var_99", "ebitda_after"]]
         )
         download(sheet)
+
+with historical:
+    cases = {
+        "1 · CARB wildfire buffer, 2020–21": "carb_2020_2021",
+        "3 · ResOpsUS and Qiantang saltwater, 2022": "water_oot_2022",
+        "2 · Xishuangbanna EUDR and La Selva VM0047": "eudr_vm0047",
+    }
+    left, right = st.columns([1, 2])
+    with left:
+        case = cases[st.selectbox("Historical event", list(cases), key="replay_case")]
+        if case == "carb_2020_2021":
+            inputs = dict(
+                fire_frequency_multiplier=st.slider(
+                    "Post-2019 fire frequency (×)", 1.0, 4.0, 1.0, 0.1
+                ),
+                spatial_buffer_surcharge_pct=st.slider(
+                    "Spatial surcharge (% of frozen gross)", 0.0, 100.0, 0.0, 0.1
+                ),
+            )
+            st.caption(
+                "Frequency scales the stress requirement, AAL and rare-event probabilities linearly."
+            )
+        elif case == "water_oot_2022":
+            inputs = dict(
+                meter_tolerance_pct=st.slider(
+                    "Intake tolerance (±%)", 1.0, 5.0, 2.0, 0.1
+                ),
+                consecutive_trigger_days=st.slider("Consecutive low days", 3, 14, 7),
+                dual_chloride_trigger=st.checkbox("Dual chloride rider"),
+            )
+            st.caption(
+                "The rider assumes both a chloride breach and a logged pumping restriction each audit day."
+            )
+        else:
+            inputs = dict(
+                calibration_mode=st.selectbox(
+                    "Calibration",
+                    ["m4_4plot", "uncalibrated_gedi"],
+                    format_func={
+                        "m4_4plot": "M4 + four plots",
+                        "uncalibrated_gedi": "Uncalibrated GEDI",
+                    }.__getitem__,
+                ),
+                plantation_contamination_pct=st.slider(
+                    "Rubber in donor pool (%)", 0, 50, 25
+                ),
+            )
+            st.caption("The donor mixture applies only to the La Selva placebo.")
+        sheet = report("historical-backtest", case=case, **inputs)
+        r = sheet["results"]
+        download(sheet)
+    with right:
+        if case == "carb_2020_2021":
+            metrics(
+                {
+                    "Adjusted buffer": f"{r['adjusted_buffer']:,.0f}",
+                    "Observed shortfall": f"{r['shortfall']:,.0f}",
+                    "Stress shortfall": f"{r['stressed_shortfall']:,.0f}",
+                }
+            )
+            st.caption(
+                f"85 projects frozen at end-2019 · {r['fire_retirements']:,} later fire-related debits · {r['paid_2020_2021']:,} paid in 2020–21 for an earlier fire"
+            )
+            st.bar_chart(
+                pd.DataFrame(
+                    {
+                        m["copula"]: [m["annual"][f"AEP_{n}"] for n in (50, 100, 250)]
+                        for m in r["models"].values()
+                    },
+                    index=["50y", "100y", "250y"],
+                ),
+                stack=False,
+                y_label="Annual aggregate loss (credits)",
+            )
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Model": m["copula"],
+                            "Range km": m["range_km"],
+                            "Stressed AAL": m["stressed_aal"],
+                            "Frozen 2y EP": m["two_year"]["empirical_p"],
+                            "Stress 2y EP": m["stressed_two_year_ep"],
+                        }
+                        for m in r["models"].values()
+                    ]
+                )
+            )
+            st.dataframe(
+                pd.DataFrame(r["projects"]).sort_values(
+                    "crisis_retired", ascending=False
+                )
+            )
+        elif case == "water_oot_2022":
+            metrics(
+                {
+                    "Meter rejections": f"{len(r['rejected_months'])}/12",
+                    "Flow trigger days": r["trigger_days"],
+                    "Oct 28–30 scenario gap": f"{r['conditional_gap_days']}/3",
+                }
+            )
+            st.caption(
+                f"Flow alone misses {r['flow_gap_days']} audit days · index CNY {r['index_cny']:,.2f} · first trigger {r['first_trigger']}"
+            )
+            df = pd.DataFrame(r["months"]).set_index("month")
+            st.line_chart(
+                df[["inflow_MCM", "norm_inflow_MCM"]],
+                y_label="Hangzhou inflow (million m³)",
+            )
+            st.dataframe(df)
+            st.subheader("ResOpsUS · 180 held-out dams")
+            st.write(
+                f"Router vs W5 +${r['router_gain_usd_yr']:,.0f}/dam/year · {r['hidden_shortage_days']:,} short days hidden by monthly netting"
+            )
+            st.caption(
+                "Western 2012–16 peaks by daily payout in years with full annual coverage and ≥30 short days"
+            )
+            st.dataframe(pd.DataFrame(r["western_peaks"]))
+            st.caption(
+                "14 small dams · 10 negative W5 results, including 5 with positive savings below the fee"
+            )
+            st.dataframe(pd.DataFrame(r["dams"]).sort_values("Q_train_MCM"))
+        else:
+            metrics(
+                {
+                    "Inversions": f"{r['inversion_pct']:.2f}%",
+                    "REDD+ retained": f"{r['retained_tCO2e']/1e6:.2f} Mt",
+                    "Induced flags": f"{r['false_significance_count']}/11",
+                }
+            )
+            st.caption(
+                f"{r['inversions']} of 1,529 mapped pairs · {r['retention_pct']:.2f}% retained · {r['natural_hits']} clean flags"
+            )
+            df = pd.DataFrame(r["intervals"]).set_index("year")
+            st.line_chart(
+                df[["static_gap", "natural_gap", "mixed_gap"]],
+                y_label="Annual placebo gap (tCO₂e/ha)",
+            )
+            st.dataframe(df)
+            st.caption("Liu harvest stands · Mg AGB/ha")
+            st.dataframe(pd.DataFrame(r["stands"]))
+            st.caption("REDD+ project ledger · proxy tCO₂e")
+            st.dataframe(pd.DataFrame(r["projects"]))
+        st.subheader("Residual Basis Risk & Evidence Boundary")
+        st.warning(r["boundary"])

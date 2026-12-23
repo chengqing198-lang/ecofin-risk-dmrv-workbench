@@ -6,7 +6,7 @@ globalThis.EcoEngine = (() => {
     if (!Number.isFinite(z)) return 0;
     let r = 0;
     for (let k = 30; k >= 1; k--) r = k / (z + r);
-    return (Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI)) / (z + r);
+    return Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI) / (z + r);
   }
   function normal(x) {
     if (x === -Infinity) return 0;
@@ -393,5 +393,229 @@ globalThis.EcoEngine = (() => {
     }
     return { baseline, scenarios, stressed: scenarios[scenario] };
   }
-  return { carbon, "hydro-ep": hydro, "credit-risk": credit, polygonArea };
+  const defaults = {
+    case: "carb_2020_2021",
+    fire_frequency_multiplier: 1,
+    spatial_buffer_surcharge_pct: 0,
+    meter_tolerance_pct: 2,
+    consecutive_trigger_days: 7,
+    dual_chloride_trigger: false,
+    plantation_contamination_pct: 25,
+    calibration_mode: "m4_4plot",
+  };
+  function fireReplay(d, p) {
+    const frequency = p.fire_frequency_multiplier,
+      base = d.buffer.fire_reconstructed,
+      crisis = d.tests.fire_year_subset_2021,
+      loss = crisis.threshold,
+      reserve = Math.min(
+        d.portfolio.gross,
+        base + (d.portfolio.gross * p.spatial_buffer_surcharge_pct) / 100,
+      ),
+      required = loss * frequency,
+      models = {};
+    for (const [key, model] of Object.entries(d.models)) {
+      const two_year = crisis.models[key];
+      models[key] = {
+        ...model,
+        two_year,
+        stressed_aal: model.annual.AAL * frequency,
+        stressed_two_year_ep: Math.min(1, two_year.empirical_p * frequency),
+      };
+    }
+    const debits = new Map(
+      d.ledger.filter((r) => r.crisis_related).map((r) => [r.project_id, r]),
+    );
+    const projects = d.projects.map((r) => ({
+      ...r,
+      crisis_retired: debits.get(r.project_id)?.retired ?? null,
+      debit_date: debits.get(r.project_id)?.date ?? null,
+    }));
+    return {
+      cutoff: d.cutoff,
+      portfolio: d.portfolio,
+      models,
+      projects,
+      ledger: d.ledger,
+      paid_2020_2021: d.tests.paid_2021.threshold,
+      fire_retirements: loss,
+      reconstructed_buffer: base,
+      adjusted_buffer: reserve,
+      shortfall: Math.max(0, loss - reserve),
+      adequacy_pct: (100 * reserve) / loss,
+      stressed_requirement: required,
+      stressed_shortfall: Math.max(0, required - reserve),
+      stressed_adequacy_pct: (100 * reserve) / required,
+    };
+  }
+  function waterReplay(d, p) {
+    const tolerance = p.meter_tolerance_pct,
+      dual = p.dual_chloride_trigger,
+      audit = [];
+    let run = 0,
+      total = 0,
+      first = null,
+      value = 0;
+    const months = d.months.map((r) => {
+      const month = r.period;
+      let count = 0,
+        index = 0;
+      r.daily_gaps.forEach((gap, i) => {
+        run = gap > 0 ? run + 1 : 0;
+        const hit = run >= p.consecutive_trigger_days,
+          day = i + 1,
+          date =
+            "2022-" +
+            String(month).padStart(2, "0") +
+            "-" +
+            String(day).padStart(2, "0");
+        if (hit) {
+          first ??= date;
+          count++;
+          index += gap * 1e6 * d.cny_per_m3;
+        }
+        if (month === 10 && day >= 28 && day <= 30)
+          audit.push({
+            date,
+            run_days: run,
+            flow_trigger: hit,
+            conditional_trigger: hit || dual,
+          });
+      });
+      total += count;
+      value += index;
+      const error = (r.uniform_meter_MCM / r.raw_intake_MCM - 1) * 100;
+      return {
+        month,
+        precip_mm: r.precip_mm,
+        norm_precip_mm: r.norm_precip_mm,
+        inflow_MCM: r.inflow_MCM,
+        norm_inflow_MCM: r.norm_inflow_MCM,
+        raw_intake_MCM: r.raw_intake_MCM,
+        uniform_meter_MCM: r.uniform_meter_MCM,
+        meter_error_pct: error,
+        rejected: Math.abs(error) > tolerance,
+        low_days: r.inflow_low,
+        trigger_days: count,
+        index_cny: index,
+      };
+    });
+    return {
+      cohorts: d.cohorts,
+      dams: d.dams,
+      small_ids: d.small_ids,
+      western_peaks: d.western_peaks,
+      router_gain_usd_yr: d.cohorts.all.RW2.mean_vs_W5_usd_yr,
+      hidden_shortage_days: d.cohorts.all.monthly_missed_days,
+      months,
+      rejected_months: months.filter((m) => m.rejected).map((m) => m.month),
+      constant_plus5_rejections: tolerance < 5 ? 12 : 0,
+      constant_minus5_rejections: tolerance < 5 ? 12 : 0,
+      first_trigger: first,
+      trigger_days: total,
+      index_cny: value,
+      audit,
+      flow_gap_days: audit.filter((r) => !r.flow_trigger).length,
+      conditional_gap_days: audit.filter((r) => !r.conditional_trigger).length,
+      rider_status: dual ? "conditional_on_both_logs" : "disabled",
+      chloride_payout: null,
+    };
+  }
+  function forestReplay(d, p) {
+    const w = p.plantation_contamination_pct / 100,
+      rubber = d.rubber_proxy_Mgha_yr.ages7_19,
+      physics = p.calibration_mode === "m4_4plot",
+      design = physics ? "physics4" : "GEDI",
+      pairs = d.pairs.all,
+      screen = physics ? pairs.M4_Physics_SemiSup : pairs.gedi_agbd,
+      retention = d.redd52.selected[design];
+    const intervals = d.intervals.map((r) => {
+      const slope = (1 - w) * r.natural_control_slope + w * rubber,
+        se = (1 - w) * r.natural_control_se,
+        z =
+          (r.project_slope - slope) /
+          Math.sqrt(r.project_se * r.project_se + se * se),
+        natural = r.natural_Mgha_yr,
+        gap =
+          (r.project_growth_Mgha_yr - natural - w * (rubber - natural)) *
+          ((0.47 * 44) / 12);
+      return {
+        year: r.interval_end,
+        static_gap: r.static_gap_tCO2e_ha,
+        natural_gap: r.natural_gap_tCO2e_ha,
+        mixed_gap: gap,
+        natural_z: r.natural_Z,
+        mixed_z: z,
+        trigger: Math.abs(z) >= 1.96,
+        natural_trigger: r.natural_trigger,
+      };
+    });
+    return {
+      pair_count: pairs.n,
+      inversions: screen.inversions,
+      inversion_pct: screen.inversion_pct,
+      retention_pct: retention.retention_pct,
+      retained_tCO2e: retention.retained_tCO2e,
+      stands: d.stands,
+      matches: d.matches,
+      vm0047_eligible: d.vm0047_eligible,
+      projects: d.projects.map((r) => ({
+        id: r.id,
+        country: r.country,
+        signed_refit_tCO2e: r.signed_refit_tCO2e,
+        retained_tCO2e: r[design],
+      })),
+      intervals,
+      natural_hits: intervals.filter((i) => i.natural_trigger).length,
+      false_significance_count: intervals.filter(
+        (i) => i.trigger && !i.natural_trigger,
+      ).length,
+    };
+  }
+  function historical(inputs = {}) {
+    if (
+      !inputs ||
+      typeof inputs !== "object" ||
+      Array.isArray(inputs) ||
+      Object.keys(inputs).some((key) => !Object.hasOwn(defaults, key))
+    )
+      throw Error("Invalid historical inputs");
+    const p = { ...defaults, ...inputs };
+    for (const [key, min, max] of [
+      ["fire_frequency_multiplier", 1, 4],
+      ["spatial_buffer_surcharge_pct", 0, 100],
+      ["meter_tolerance_pct", 1, 5],
+      ["consecutive_trigger_days", 3, 14],
+      ["plantation_contamination_pct", 0, 50],
+    ])
+      if (!Number.isFinite(p[key]) || p[key] < min || p[key] > max)
+        throw Error("Invalid " + key);
+    if (
+      !Number.isInteger(p.consecutive_trigger_days) ||
+      typeof p.dual_chloride_trigger !== "boolean" ||
+      !["m4_4plot", "uncalibrated_gedi"].includes(p.calibration_mode)
+    )
+      throw Error("Invalid trigger or calibration mode");
+    const engines = {
+      carb_2020_2021: fireReplay,
+      water_oot_2022: waterReplay,
+      eudr_vm0047: forestReplay,
+    };
+    if (typeof p.case !== "string" || !Object.hasOwn(engines, p.case))
+      throw Error("Unknown historical case");
+    const d = EcoData.historical_backtests[p.case];
+    return structuredClone({
+      case: p.case,
+      boundary: d.boundary,
+      ...engines[p.case](d, p),
+    });
+  }
+  return {
+    carbon,
+    "hydro-ep": hydro,
+    "credit-risk": credit,
+    polygonArea,
+    "historical-backtest": historical,
+    historicalDefaults: Object.freeze(defaults),
+  };
 })();

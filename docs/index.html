@@ -41,7 +41,7 @@
     <main class="wrap">
       <div class="intro">
         <h1>Underwriting workbench</h1>
-        <span class="status">Local calculations <b> / </b> USD</span>
+        <span class="status">Local calculations <b> / </b> v1.1.0</span>
       </div>
       <div class="tabs" aria-label="Risk models">
         <button data-tab="carbon" aria-label="Carbon dMRV & VCM Underwriting">
@@ -67,6 +67,11 @@
             <path d="M3 4v16h18M6 14l5-6 4 4 6-8M16 4h5v5" /></svg
           >NGFS credit <span>stress tester</span>
         </button>
+        <button data-tab="historical-backtest">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2" /></svg
+          >Historical replays
+        </button>
       </div>
       <noscript
         >Enable JavaScript to calculate underwriting scenarios.</noscript
@@ -89,7 +94,7 @@
         </section>
       </div>
       <footer>
-        EcoFin Risk &amp; dMRV · v1.0.0
+        EcoFin Risk &amp; dMRV · v1.1.0
         <a
           href="https://github.com/chengqing198-lang/ecofin-risk-dmrv-workbench"
           >Source &amp; MIT license ↗</a
@@ -121,6 +126,17 @@
         the worst 1% of years. Treaty terms apply per occurrence with full
         reinstatement. Simulated W4 and W5 net benefits subtract observed
         monitoring costs. Meter tolerance affects information value only.
+      </p>
+      <h3>Historical replays</h3>
+      <p>
+        Each study holds its reference observations fixed. Fire frequency scales
+        the scenario requirement, mean loss and rare-event probabilities
+        linearly. The surcharge adds percentage points of frozen gross. Hangzhou
+        uses consecutive daily gaps below monthly P30, resetting in January. The
+        local rider assumes both chloride and restriction criteria hold on each
+        audit date. La Selva replaces part of natural growth with a fixed
+        young-rubber trend. A cumulative slope difference triggers at |Z| ≥
+        1.96.
       </p>
       <h3>Credit</h3>
       <p>
