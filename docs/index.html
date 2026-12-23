@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>EcoFin Risk &amp; dMRV Underwriting Workbench</title>
+    <meta
+      name="description"
+      content="Stress-test forest carbon issuance, drought treaties and corporate credit in a transparent, browser-local risk workbench."
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="data.js"></script>
+    <script defer src="engine.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="controls.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <div class="brand">
+          <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+            <path fill="#0e9285" d="M1 11 18 2l17 9-17 9z" />
+            <path fill="#136969" d="m1 18 5-2.6L18 22l12-6.6 5 2.6-17 9z" />
+            <path
+              fill="#143452"
+              d="m1 25 5-2.6L18 29l12-6.6 5 2.6-17 9z"
+            /></svg
+          >EcoFin<span>Risk &amp; dMRV</span>
+        </div>
+        <nav>
+          <a href="https://chengqing198-lang.github.io/">Portfolio ↗</a
+          ><button id="notes">Methodology</button
+          ><button id="export" class="solid">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+            >Export JSON
+          </button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <h1>Underwriting workbench</h1>
+        <span class="status">Local calculations <b> / </b> USD</span>
+      </div>
+      <div class="tabs" aria-label="Risk models">
+        <button data-tab="carbon" aria-label="Carbon dMRV & VCM Underwriting">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 21v-5M4 17l5-7H6l6-8 6 8h-3l5 7Z" /></svg
+          >Carbon dMRV <span>&amp; VCM underwriting</span>
+        </button>
+        <button
+          data-tab="hydro-ep"
+          aria-label="Hydro-Drought OASIS EP & Treaty Pricer"
+        >
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M2 6q3-3 6 0t6 0 7 0M2 12q3-3 6 0t6 0 7 0M2 18q3-3 6 0t6 0 7 0"
+            /></svg
+          >Hydro-drought <span>EP &amp; treaty pricer</span>
+        </button>
+        <button
+          data-tab="credit-risk"
+          aria-label="NGFS Credit PD / LGD / 99% Climate VaR Stress Tester"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 4v16h18M6 14l5-6 4 4 6-8M16 4h5v5" /></svg
+          >NGFS credit <span>stress tester</span>
+        </button>
+      </div>
+      <noscript
+        >Enable JavaScript to calculate underwriting scenarios.</noscript
+      >
+      <div class="workspace">
+        <aside>
+          <div class="head">
+            <h2>Scenario inputs</h2>
+            <button id="reset">↺ Reset</button>
+          </div>
+          <div id="controls"></div>
+          <p class="muted">
+            Illustrative assumptions with research benchmarks. All inputs stay
+            in this browser.
+          </p>
+        </aside>
+        <section id="outputs" aria-label="Underwriting results">
+          <div role="alert" id="error" hidden></div>
+          <div id="results"></div>
+        </section>
+      </div>
+      <footer>
+        EcoFin Risk &amp; dMRV · v1.0.0
+        <a
+          href="https://github.com/chengqing198-lang/ecofin-risk-dmrv-workbench"
+          >Source &amp; MIT license ↗</a
+        >
+      </footer>
+    </main>
+    <dialog id="method">
+      <form method="dialog"><button class="solid">Close</button></form>
+      <h2>Model assumptions</h2>
+      <h3>Forest carbon</h3>
+      <p>
+        Annual dry biomass change uses a wood-density multiplier, net growth, a
+        carbon fraction of 0.47 and 44/12. A square of equivalent area
+        approximates each footprint. Independent one-hectare errors are compared
+        with integrated mortality and growth covariance. The simulated
+        confidence deduction uses 1.645 standard errors.
+      </p>
+      <p>
+        Standards are sensitivity profiles. CCP adds an assumed 8% price
+        premium. Our CORSIA buyer requires a corresponding adjustment and pays
+        an extra 4%. The CA switch reserves 2% for OMGE and 5% for adaptation on
+        the same base, a voluntary scenario under Article 6.2. No certification
+        is inferred.
+      </p>
+      <h3>Loss and information value</h3>
+      <p>
+        Each year has three independent event windows. OEP uses the maximum
+        event, AEP the annual sum. PML is an aggregate quantile. TVaR averages
+        the worst 1% of years. Treaty terms apply per occurrence with full
+        reinstatement. Simulated W4 and W5 net benefits subtract observed
+        monitoring costs. Meter tolerance affects information value only.
+      </p>
+      <h3>Credit</h3>
+      <p>
+        NGFS narratives use illustrative carbon prices and physical multipliers.
+        One-year Merton PD uses 3% drift. ECL equals PD × LGD × debt. Climate
+        VaR measures debt shortfall at the first percentile of haircut-adjusted
+        terminal assets.
+      </p>
+      <a
+        href="https://github.com/chengqing198-lang/ecofin-risk-dmrv-workbench#mathematical-core"
+        >Equations, assumptions and sources ↗</a
+      >
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,152 @@
+{
+  "carbon": {
+    "Xishuangbanna Rubber–Rainforest ARR": {
+      "area_ha": 10000,
+      "plots": 4,
+      "swath": 15,
+      "price": 45,
+      "standard": "VM0047",
+      "agb": 180,
+      "density_ratio": 1.5501618122977345,
+      "growth": 0.038,
+      "mortality": 0.014
+    },
+    "Tropical Jurisdictional REDD+ · 100k ha": {
+      "area_ha": 100000,
+      "plots": 12,
+      "swath": 25,
+      "price": 32,
+      "standard": "ART-TREES",
+      "agb": 225,
+      "density_ratio": 1.08,
+      "growth": 0.032,
+      "mortality": 0.019
+    },
+    "Temperate IFM": {
+      "area_ha": 15000,
+      "plots": 8,
+      "swath": 10,
+      "price": 38,
+      "standard": "CARB",
+      "agb": 142,
+      "density_ratio": 0.96,
+      "growth": 0.027,
+      "mortality": 0.011
+    },
+    "Smallholder Pooled · 1,000 ha": {
+      "area_ha": 1000,
+      "plots": 4,
+      "swath": 0,
+      "price": 25,
+      "standard": "CCER",
+      "agb": 115,
+      "density_ratio": 1.05,
+      "growth": 0.041,
+      "mortality": 0.016
+    }
+  },
+  "hydro": {
+    "Municipal Water Utility Compound Drought": {
+      "dor": 0.25,
+      "threshold": 0.12,
+      "attachment": 2000000,
+      "limit": 8000000,
+      "tolerance": 2,
+      "exposure": 40000000,
+      "regime": "seas_urb_u50"
+    },
+    "Seasonal Irrigation High-DoR Dam": {
+      "dor": 0.75,
+      "threshold": 0.08,
+      "attachment": 1000000,
+      "limit": 6000000,
+      "tolerance": 3,
+      "exposure": 32000000,
+      "regime": "seas_irr_u50"
+    },
+    "Run-of-River Industrial Intake": {
+      "dor": 0.02,
+      "threshold": 0.18,
+      "attachment": 3000000,
+      "limit": 10000000,
+      "tolerance": 4,
+      "exposure": 50000000,
+      "regime": "flat_u50"
+    }
+  },
+  "standards": {
+    "VM0047": [
+      0.1,
+      1,
+      0.15
+    ],
+    "ART-TREES": [
+      0.15,
+      0.75,
+      0.2
+    ],
+    "CCER": [
+      0.1,
+      0.85,
+      0.1
+    ],
+    "CARB": [
+      0.05,
+      1.1,
+      0.18
+    ]
+  },
+  "credit": {
+    "Net Zero 2050": [
+      110,
+      1.2
+    ],
+    "Delayed Transition": [
+      165,
+      1.65
+    ],
+    "Current Policies": [
+      30,
+      2.8
+    ]
+  },
+  "borrower": {
+    "assets": 500000000,
+    "debt": 300000000,
+    "volatility": 0.24,
+    "ebitda": 65000000,
+    "emissions": 125000,
+    "physical_aal": 4200000,
+    "hedge": 0.2
+  },
+  "periods": [
+    2,
+    3,
+    4,
+    5,
+    7,
+    10,
+    15,
+    20,
+    25,
+    30,
+    40,
+    50,
+    60,
+    75,
+    90,
+    100,
+    125,
+    150,
+    175,
+    200,
+    225,
+    250,
+    300,
+    400,
+    500,
+    750,
+    1000
+  ],
+  "notice": "Illustrative one-year risk scenarios. No registry, eligibility or lending determination."
+}
